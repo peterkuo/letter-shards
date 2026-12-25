@@ -1,4 +1,4 @@
-# 專案交接（letter-shards）
+﻿# 專案交接（letter-shards）
 
 ## 目標與使用情境
 - **產品定位**：「書信斷片」（Letter Shards），沿用 `world-words` 極簡紙卡母版，以素雅信箋紙紋與明體呈現 **108 則**真實可考、公有領域之中外史料私人書信與古典尺牘摘句。
@@ -28,7 +28,7 @@
 - 適用項目已全數於首版納入（R034、R042 純文字 `by TaiOne` + 其他應用程式連結、統一意見許願箱連結、18 語系、`viewport-fit=cover` + `--top-gap`、零外部 CDN、穩定性底線）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- 待 `gh-throttle` 冷卻解除、完成建倉推送後，透過 `publish-app.mjs letter-shards --publish --auto-queue` 同步／投遞。
+- 公開目錄投遞箱：已透過 `publish-app.mjs letter-shards --publish --auto-queue` 投遞完成（佇列 `#39`，`status: pending`）。
 
 ## 本機預覽、測試、建置及發布指令
 ```powershell
@@ -43,7 +43,7 @@ node ../webapp-kit/tools/stability-smoke.mjs letter-shards
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 - 預期儲存庫：`peterkuo/letter-shards`（公開、`main` 根目錄 GitHub Pages）
 - 預期正式網址：`https://peterkuo.github.io/letter-shards/`
-- 發布狀態：本機已驗收並提交 `main`，待 `gh-throttle` 冷卻解除（約 2026-12-25 18:34+08:00）後建倉推送並啟用 Pages。
+- 發布狀態：**已發布**（`peterkuo/letter-shards` `main` / Pages `status: built`，`https_enforced: true`）。
 
 ## 如何查核線上版本與本機待發布內容
 - 發布後執行 `node tools/smoke.mjs --url https://peterkuo.github.io/letter-shards/` 驗證 `index.html`、`version.js`（`v001`）與 `offline.html` 皆回傳 HTTP 200。
