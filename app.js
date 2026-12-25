@@ -105,6 +105,7 @@ function loadState() {
   if (!state.deck.length && LETTERS.length) {
     state.deck = shuffledIds();
     state.cursor = 0;
+    if (saved) writeStorage();
   }
 }
 
@@ -120,8 +121,9 @@ function glossKey(lang) {
   return lang === 'zh-TW' ? 'zh' : 'en';
 }
 
-function pad3(n) {
-  return String(n).padStart(3, '0');
+function padIndex(n, total) {
+  const width = Math.max(4, String(total || 0).length);
+  return String(n).padStart(width, '0');
 }
 
 function showToast(text, onUndo) {
@@ -199,7 +201,7 @@ function closeAudioQuietly() {
 function updateFeedbackLink() {
   const feedback = document.getElementById('feedback');
   if (!feedback) return;
-  const rel = typeof RELEASE === 'string' ? RELEASE : 'v001';
+  const rel = typeof RELEASE === 'string' ? RELEASE : 'v002';
   feedback.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?app=letter-shards&v=' +
     encodeURIComponent(rel) + '&lang=' + encodeURIComponent(currentLang));
 }
@@ -227,7 +229,7 @@ function renderCard(letter, animate) {
     const deckPos = state.deck.indexOf(letter.id);
     const idxNum = deckPos >= 0 ? deckPos + 1 : 1;
 
-    document.getElementById('cardIndex').textContent = pad3(idxNum) + ' / ' + pad3(LETTERS.length);
+    document.getElementById('cardIndex').textContent = padIndex(idxNum, LETTERS.length) + ' / ' + padIndex(LETTERS.length, LETTERS.length);
     document.getElementById('cardYear').textContent = letter.year.badge;
     document.getElementById('cardTag').textContent = t['tag_' + letter.tag] || '';
     document.getElementById('letterQuote').textContent = letter.quote[gk];

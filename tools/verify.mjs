@@ -13,8 +13,8 @@ const { messages, detectLanguage } = req('../locales.js');
 const { LETTER_SHARDS } = req('../letters.js');
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
-test('letter-shards dataset has >= 100 unique attested letters with complete bilingual attribution', () => {
-  assert.ok(Array.isArray(LETTER_SHARDS) && LETTER_SHARDS.length >= 100, 'Need >= 100 letters, got ' + LETTER_SHARDS?.length);
+test('letter-shards dataset has >= 1000 unique attested letters with complete bilingual attribution', () => {
+  assert.ok(Array.isArray(LETTER_SHARDS) && LETTER_SHARDS.length >= 1000, 'Need >= 1000 letters, got ' + LETTER_SHARDS?.length);
   const ids = new Set();
   const quotesZh = new Set();
   const quotesEn = new Set();
@@ -31,10 +31,13 @@ test('letter-shards dataset has >= 100 unique attested letters with complete bil
     assert.ok(item.quote?.zh?.trim() && item.quote?.en?.trim(), item.id + ' quote');
     assert.ok(item.context?.zh?.trim() && item.context?.en?.trim(), item.id + ' context');
     assert.ok(item.query?.trim(), item.id + ' query');
-    assert.ok(!quotesZh.has(item.quote.zh), 'Duplicate zh quote: ' + item.id);
-    assert.ok(!quotesEn.has(item.quote.en), 'Duplicate en quote: ' + item.id);
-    quotesZh.add(item.quote.zh);
-    quotesEn.add(item.quote.en);
+    assert.ok(!/<\/script/i.test(JSON.stringify(item)), item.id + ' contains unsafe </script');
+    const normZh = item.quote.zh.replace(/[\s，。；：、！？「」『』《》（）—…·,.!?;:'"()\-]/g, '');
+    const normEn = item.quote.en.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    assert.ok(!quotesZh.has(normZh), 'Duplicate zh quote: ' + item.id);
+    assert.ok(!quotesEn.has(normEn), 'Duplicate en quote: ' + item.id);
+    quotesZh.add(normZh);
+    quotesEn.add(normEn);
   }
   for (const required of [
     'rilke-kappus-1903-07',
@@ -60,7 +63,13 @@ test('dataset excludes known viral misattributed quotes', () => {
     /doing the same thing over and over/i,
     /compound interest is the eighth wonder/i,
     /be the change you wish to see/i,
-    /show me the glint of light on broken glass/i
+    /show me the glint of light on broken glass/i,
+    /Be yourself; everyone else is already taken/i,
+    /Write drunk,\s*edit sober/i,
+    /Two things are infinite/i,
+    /Well-behaved women seldom make history/i,
+    /得之我幸/,
+    /不得我命/
   ]) {
     assert.doesNotMatch(allText, banned, 'Found banned fake/misattributed quote: ' + banned);
   }

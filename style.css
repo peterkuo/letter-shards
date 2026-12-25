@@ -221,10 +221,11 @@ body {
 .card-index {
   font-family: var(--font-mono);
   font-size: 0.84rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .card-meta {
@@ -241,6 +242,7 @@ body {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .card-tag {
@@ -251,6 +253,9 @@ body {
   border-radius: 999px;
   padding: 2px 9px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
 }
 
 .bookmark-btn {
@@ -861,6 +866,14 @@ dialog details pre {
   .paper-card {
     min-height: clamp(330px, 54dvh, 480px);
     padding: 14px 20px 26px;
+  }
+
+  .card-head {
+    gap: 8px;
+  }
+
+  .card-index {
+    font-size: 0.82rem;
   }
 
   .card-tag {
