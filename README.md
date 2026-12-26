@@ -2,7 +2,7 @@
 
 素雅信箋紙紋與明體排版的極簡靜態閱讀紙卡，收錄 **1,016 則**真實可考、公有領域的中外史料私人書信與古典尺牘摘句。無帳號、零上傳、零外部 CDN，可完全離線使用。
 
-- 目前版本：`v002 · Beta`
+- 目前版本：`v003 · Beta`
 - 線上網址：<https://peterkuo.github.io/letter-shards/>
 - 授權：[MIT License](LICENSE) · `by TaiOne`
 

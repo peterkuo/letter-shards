@@ -246,16 +246,40 @@ body {
 }
 
 .card-tag {
-  font-size: 0.72rem;
+  font: inherit;
+  font-size: 0.74rem;
+  line-height: 1.2;
   color: var(--accent);
-  border: 1px solid rgba(110, 50, 48, 0.24);
+  border: 1px solid rgba(110, 50, 48, 0.28);
   background-color: rgba(110, 50, 48, 0.045);
   border-radius: 999px;
-  padding: 2px 9px;
+  padding: 5px 10px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 140px;
+  max-width: 148px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.card-tag:hover {
+  background-color: rgba(110, 50, 48, 0.1);
+  border-color: rgba(110, 50, 48, 0.45);
+}
+
+.card-tag[aria-pressed="true"] {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.card-tag[aria-pressed="true"]:hover {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .bookmark-btn {
@@ -315,9 +339,7 @@ body {
   text-wrap: pretty;
 }
 
-html[lang="zh-TW"] .letter-quote,
-html[lang="zh-CN"] .letter-quote,
-html[lang="ja"] .letter-quote {
+.letter-quote[lang="zh-Hant"] {
   letter-spacing: 0.055em;
   line-height: 1.98;
 }
@@ -389,8 +411,40 @@ html[lang="ja"] .letter-quote {
 /* --- Bottom Thumb Action Dock --- */
 .dock {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr;
+  grid-template-columns: 1.42fr 1fr 1fr;
   gap: 10px;
+}
+
+.dock-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dock-nav .btn-primary {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-prev {
+  flex: 0 0 auto;
+  min-width: 50px;
+  padding: 0;
+}
+
+.btn-prev:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.btn-prev:disabled:hover {
+  border-color: var(--line);
+  background-color: var(--surface);
+}
+
+[dir="rtl"] .icon-prev {
+  transform: scaleX(-1);
 }
 
 .btn {
@@ -452,9 +506,12 @@ html[lang="ja"] .letter-quote {
 /* --- Non-shifting Toast --- */
 .toast {
   position: fixed;
+  inset: auto;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 82px);
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   background-color: var(--ink);
   color: var(--surface);
   padding: 10px 16px;
@@ -852,8 +909,16 @@ dialog details pre {
     grid-template-columns: 1fr 1fr;
   }
 
-  .btn-primary {
+  .dock-nav {
     grid-column: 1 / -1;
+  }
+
+  .btn-prev {
+    min-width: 52px;
+    min-height: 52px;
+  }
+
+  .btn-primary {
     min-height: 52px;
   }
 
@@ -861,6 +926,10 @@ dialog details pre {
     min-height: 48px;
     font-size: 0.87rem;
     padding: 0 10px;
+  }
+
+  .btn-prev.btn-secondary {
+    padding: 0;
   }
 
   .paper-card {
@@ -877,7 +946,9 @@ dialog details pre {
   }
 
   .card-tag {
-    display: none;
+    max-width: 96px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
   }
 }
 

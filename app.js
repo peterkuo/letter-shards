@@ -4,6 +4,7 @@
 // local bookmarks, #id deep linking, soft stationery unfold sound, and 18-language shell.
 const STORAGE_KEY = 'letter-shards:state:v1';
 const SCHEMA_VERSION = 1;
+const HISTORY_LIMIT = 200;
 const LETTERS = typeof LETTER_SHARDS !== 'undefined' ? LETTER_SHARDS : [];
 const LETTER_BY_ID = new Map(LETTERS.map(item => [item.id, item]));
 
@@ -19,6 +20,11 @@ let state = {
 
 let currentLang = 'en';
 let activeLetterId = '';
+let historyTrail = [];
+let forwardTrail = [];
+let activeTag = '';
+let tagDeck = [];
+let tagCursor = 0;
 let audioCtx = null;
 let toastTimer = null;
 let turnTimer = null;
@@ -52,8 +58,8 @@ function clearStorage() {
   }
 }
 
-function shuffledIds(avoidFirstId) {
-  const arr = LETTERS.map(item => item.id);
+function shuffledIds(avoidFirstId, pool = LETTERS) {
+  const arr = pool.map(item => item.id);
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -126,12 +132,33 @@ function padIndex(n, total) {
   return String(n).padStart(width, '0');
 }
 
+function hideToast() {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  toast.hidden = true;
+  undoAction = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { toast.hidePopover(); } catch {}
+  }
+}
+
+function mountToastToLayer(toast) {
+  const dlg = document.getElementById('helpDialog');
+  const host = dlg?.open ? dlg : document.body;
+  if (toast.parentElement !== host) host.append(toast);
+}
+
 function showToast(text, onUndo) {
   const toast = document.getElementById('toast');
   const toastText = document.getElementById('toastText');
   const undoBtn = document.getElementById('toastUndo');
   if (!toast || !toastText) return;
   if (toastTimer) clearTimeout(toastTimer);
+  mountToastToLayer(toast);
   toastText.textContent = text;
   undoAction = typeof onUndo === 'function' ? onUndo : null;
   if (undoBtn) {
@@ -139,10 +166,13 @@ function showToast(text, onUndo) {
     undoBtn.textContent = messages[currentLang].bookmarkUndo;
   }
   toast.hidden = false;
+  if (typeof toast.showPopover === 'function') {
+    try { toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
   toastTimer = setTimeout(() => {
-    toast.hidden = true;
-    undoAction = null;
-  }, undoAction ? 3600 : 1900);
+    hideToast();
+  }, undoAction ? 4200 : 2100);
 }
 
 // Gentle two-stage filtered rustle evoking unfolding heavier laid letter paper.
@@ -201,7 +231,7 @@ function closeAudioQuietly() {
 function updateFeedbackLink() {
   const feedback = document.getElementById('feedback');
   if (!feedback) return;
-  const rel = typeof RELEASE === 'string' ? RELEASE : 'v002';
+  const rel = typeof RELEASE === 'string' ? RELEASE : 'v003';
   feedback.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?app=letter-shards&v=' +
     encodeURIComponent(rel) + '&lang=' + encodeURIComponent(currentLang));
 }
@@ -212,10 +242,38 @@ function formatFromTo(letter, gk) {
 }
 
 function formatMeta(letter, gk) {
-  const parts = [letter.year[gk]];
+  const parts = [];
+  const yearText = (letter.year?.[gk] || '').trim();
+  const badgeText = (letter.year?.badge || '').trim();
+  const hasPlaceOrSource = Boolean(letter.place?.[gk] || letter.source?.[gk]);
+  if (yearText && (yearText !== badgeText || !hasPlaceOrSource)) {
+    parts.push(yearText);
+  }
   if (letter.place?.[gk]) parts.push(letter.place[gk]);
   if (letter.source?.[gk]) parts.push(letter.source[gk]);
   return parts.join(' · ');
+}
+
+function updatePrevButton() {
+  const prevBtn = document.getElementById('prevBtn');
+  if (!prevBtn) return;
+  prevBtn.disabled = historyTrail.length === 0;
+  prevBtn.setAttribute('aria-label', messages[currentLang].prevCard);
+}
+
+function pushHistory(id) {
+  if (!id || !LETTER_BY_ID.has(id)) return;
+  if (historyTrail[historyTrail.length - 1] === id) return;
+  historyTrail.push(id);
+  if (historyTrail.length > HISTORY_LIMIT) historyTrail.shift();
+  updatePrevButton();
+}
+
+function syncTagDeck(tag, currentId) {
+  const filtered = state.deck.filter(id => LETTER_BY_ID.get(id)?.tag === tag);
+  tagDeck = filtered.length ? filtered : LETTERS.filter(item => item.tag === tag).map(item => item.id);
+  const idx = currentId ? tagDeck.indexOf(currentId) : 0;
+  tagCursor = idx >= 0 ? idx : 0;
 }
 
 function renderCard(letter, animate) {
@@ -226,16 +284,31 @@ function renderCard(letter, animate) {
     const t = messages[currentLang];
     const gk = glossKey(currentLang);
     const altKey = gk === 'zh' ? 'en' : 'zh';
-    const deckPos = state.deck.indexOf(letter.id);
+    const isTagFiltered = Boolean(activeTag && activeTag === letter.tag && tagDeck.length);
+    const activeList = isTagFiltered ? tagDeck : state.deck;
+    const totalCount = isTagFiltered ? tagDeck.length : LETTERS.length;
+    const deckPos = activeList.indexOf(letter.id);
     const idxNum = deckPos >= 0 ? deckPos + 1 : 1;
 
-    document.getElementById('cardIndex').textContent = padIndex(idxNum, LETTERS.length) + ' / ' + padIndex(LETTERS.length, LETTERS.length);
+    document.getElementById('cardIndex').textContent = padIndex(idxNum, LETTERS.length) + ' / ' + padIndex(totalCount, LETTERS.length);
     document.getElementById('cardYear').textContent = letter.year.badge;
-    document.getElementById('cardTag').textContent = t['tag_' + letter.tag] || '';
-    document.getElementById('letterQuote').textContent = letter.quote[gk];
+
+    const tagEl = document.getElementById('cardTag');
+    if (tagEl) {
+      const tagLabel = t['tag_' + letter.tag] || '';
+      tagEl.textContent = isTagFiltered ? tagLabel + ' ×' : tagLabel;
+      tagEl.setAttribute('aria-pressed', String(isTagFiltered));
+      const ariaTemplate = isTagFiltered ? t.tagClearAria : t.tagFilterAria;
+      tagEl.setAttribute('aria-label', ariaTemplate.replaceAll('{tag}', tagLabel));
+    }
+
+    const quoteEl = document.getElementById('letterQuote');
+    quoteEl.lang = gk === 'zh' ? 'zh-Hant' : 'en';
+    quoteEl.textContent = letter.quote[gk];
 
     const altEl = document.getElementById('letterQuoteAlt');
     if (state.bilingual) {
+      altEl.lang = altKey === 'zh' ? 'zh-Hant' : 'en';
       altEl.textContent = letter.quote[altKey];
       altEl.hidden = false;
     } else {
@@ -258,6 +331,7 @@ function renderCard(letter, animate) {
       bmBtn.setAttribute('aria-pressed', String(isSaved));
       bmBtn.setAttribute('aria-label', isSaved ? t.bookmarkRemove : t.bookmarkAdd);
     }
+    updatePrevButton();
   };
 
   const reduceMotion = typeof matchMedia === 'function' &&
@@ -301,6 +375,18 @@ function renderBookmarks() {
     sub.textContent = letter.quote[gk];
     jump.append(title, sub);
     jump.addEventListener('click', () => {
+      if (activeLetterId && activeLetterId !== id) {
+        pushHistory(activeLetterId);
+        forwardTrail = [];
+      }
+      if (activeTag && letter.tag !== activeTag) {
+        activeTag = '';
+        tagDeck = [];
+        tagCursor = 0;
+      } else if (activeTag) {
+        const tIdx = tagDeck.indexOf(id);
+        if (tIdx >= 0) tagCursor = tIdx;
+      }
       const idx = state.deck.indexOf(id);
       if (idx >= 0) {
         state.cursor = idx;
@@ -410,21 +496,124 @@ function updateHash(id) {
   }
 }
 
+function toggleTagFilter() {
+  const letter = LETTER_BY_ID.get(activeLetterId);
+  if (!letter) return;
+  const t = messages[currentLang];
+  forwardTrail = [];
+  if (activeTag === letter.tag) {
+    activeTag = '';
+    tagDeck = [];
+    tagCursor = 0;
+    const idx = state.deck.indexOf(letter.id);
+    if (idx >= 0) {
+      state.cursor = idx;
+      writeStorage();
+    }
+    renderCard(letter, false);
+    showToast(t.tagFilterOff);
+  } else {
+    activeTag = letter.tag;
+    syncTagDeck(activeTag, letter.id);
+    renderCard(letter, false);
+    const tagLabel = t['tag_' + activeTag] || activeTag;
+    showToast(t.tagFilterOn
+      .replaceAll('{tag}', tagLabel)
+      .replaceAll('{count}', String(tagDeck.length)));
+  }
+}
+
 function drawNext() {
   if (!LETTERS.length) return;
   const lastId = activeLetterId || state.deck[state.cursor];
-  let nextCursor = state.cursor + 1;
-  if (nextCursor >= state.deck.length) {
-    state.deck = shuffledIds(lastId);
-    nextCursor = 0;
-    showToast(messages[currentLang].cycleDone);
+
+  while (forwardTrail.length) {
+    const nextForwardId = forwardTrail.pop();
+    const forwardLetter = LETTER_BY_ID.get(nextForwardId);
+    if (forwardLetter && (!activeTag || forwardLetter.tag === activeTag)) {
+      pushHistory(lastId);
+      if (activeTag) {
+        const tIdx = tagDeck.indexOf(forwardLetter.id);
+        if (tIdx >= 0) tagCursor = tIdx;
+      } else {
+        const dIdx = state.deck.indexOf(forwardLetter.id);
+        if (dIdx >= 0) {
+          state.cursor = dIdx;
+          writeStorage();
+        }
+      }
+      playStationerySound();
+      renderCard(forwardLetter, true);
+      updateHash(forwardLetter.id);
+      return;
+    }
   }
-  state.cursor = nextCursor;
-  const nextLetter = LETTER_BY_ID.get(state.deck[state.cursor]) || LETTERS[0];
-  writeStorage();
+
+  pushHistory(lastId);
+  let nextLetter;
+  if (activeTag) {
+    if (!tagDeck.length) syncTagDeck(activeTag, lastId);
+    let nextTagCursor = tagCursor + 1;
+    if (nextTagCursor >= tagDeck.length) {
+      const pool = LETTERS.filter(item => item.tag === activeTag);
+      tagDeck = shuffledIds(lastId, pool);
+      nextTagCursor = 0;
+      showToast(messages[currentLang].cycleDone);
+    }
+    tagCursor = nextTagCursor;
+    nextLetter = LETTER_BY_ID.get(tagDeck[tagCursor]) || LETTERS[0];
+  } else {
+    let nextCursor = state.cursor + 1;
+    if (nextCursor >= state.deck.length) {
+      state.deck = shuffledIds(lastId);
+      nextCursor = 0;
+      showToast(messages[currentLang].cycleDone);
+    }
+    state.cursor = nextCursor;
+    nextLetter = LETTER_BY_ID.get(state.deck[state.cursor]) || LETTERS[0];
+    writeStorage();
+  }
   playStationerySound();
   renderCard(nextLetter, true);
   updateHash(nextLetter.id);
+}
+
+function drawPrev() {
+  if (!historyTrail.length) return;
+  let prevLetter = null;
+  while (historyTrail.length && !prevLetter) {
+    const prevId = historyTrail.pop();
+    const candidate = LETTER_BY_ID.get(prevId);
+    if (candidate && candidate.id !== activeLetterId) prevLetter = candidate;
+  }
+  updatePrevButton();
+  if (!prevLetter) return;
+
+  if (activeLetterId && LETTER_BY_ID.has(activeLetterId)) {
+    forwardTrail.push(activeLetterId);
+    if (forwardTrail.length > HISTORY_LIMIT) forwardTrail.shift();
+  }
+
+  if (activeTag && prevLetter.tag !== activeTag) {
+    activeTag = '';
+    tagDeck = [];
+    tagCursor = 0;
+  } else if (activeTag) {
+    const tIdx = tagDeck.indexOf(prevLetter.id);
+    if (tIdx >= 0) tagCursor = tIdx;
+  }
+
+  if (!activeTag) {
+    const idx = state.deck.indexOf(prevLetter.id);
+    if (idx >= 0) {
+      state.cursor = idx;
+      writeStorage();
+    }
+  }
+
+  playStationerySound();
+  renderCard(prevLetter, true);
+  updateHash(prevLetter.id);
 }
 
 function toggleBookmark() {
@@ -495,6 +684,9 @@ async function shareCurrentCard() {
   const url = buildShareURL(letter);
   const gk = glossKey(currentLang);
   const text = letter.quote[gk] + ' — ' + formatFromTo(letter, gk) + ' (' + letter.year.badge + ')';
+  const clipboardText = gk === 'zh'
+    ? '「' + letter.quote.zh + '」\n——' + formatFromTo(letter, 'zh') + '（' + letter.year.badge + '）\n' + url
+    : '“' + letter.quote.en + '”\n— ' + formatFromTo(letter, 'en') + ' (' + letter.year.badge + ')\n' + url;
 
   if (navigator.share) {
     try {
@@ -506,14 +698,14 @@ async function shareCurrentCard() {
   }
   if (navigator.clipboard?.writeText) {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(clipboardText);
       showToast(messages[currentLang].copied);
       return;
     } catch {
       // Fall through to execCommand fallback.
     }
   }
-  if (copyFallback(url)) {
+  if (copyFallback(clipboardText)) {
     showToast(messages[currentLang].copied);
   } else {
     showToast(messages[currentLang].shareFailed);
@@ -536,7 +728,9 @@ function showErrorEscape() {
 }
 
 function bindEvents() {
+  document.getElementById('prevBtn')?.addEventListener('click', drawPrev);
   document.getElementById('nextBtn')?.addEventListener('click', drawNext);
+  document.getElementById('cardTag')?.addEventListener('click', toggleTagFilter);
   document.getElementById('shareBtn')?.addEventListener('click', shareCurrentCard);
   document.getElementById('bookmarkBtn')?.addEventListener('click', toggleBookmark);
 
@@ -549,6 +743,16 @@ function bindEvents() {
   document.getElementById('helpDialog')?.addEventListener('click', event => {
     const dlg = event.currentTarget;
     if (event.target === dlg) dlg.close();
+  });
+
+  document.getElementById('helpDialog')?.addEventListener('close', () => {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    if (toast.parentElement !== document.body) document.body.append(toast);
+    if (!toast.hidden && typeof toast.showPopover === 'function') {
+      try { toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
   });
 
   document.getElementById('language')?.addEventListener('change', event => {
@@ -576,9 +780,7 @@ function bindEvents() {
   document.getElementById('toastUndo')?.addEventListener('click', () => {
     if (typeof undoAction === 'function') {
       const fn = undoAction;
-      undoAction = null;
-      if (toastTimer) clearTimeout(toastTimer);
-      document.getElementById('toast').hidden = true;
+      hideToast();
       fn();
     }
   });
@@ -592,6 +794,15 @@ function bindEvents() {
   window.addEventListener('hashchange', () => {
     const target = readHashLetter();
     if (target && target.id !== activeLetterId) {
+      if (activeLetterId) {
+        pushHistory(activeLetterId);
+        forwardTrail = [];
+      }
+      if (activeTag && target.tag !== activeTag) {
+        activeTag = '';
+        tagDeck = [];
+        tagCursor = 0;
+      }
       const idx = state.deck.indexOf(target.id);
       if (idx >= 0) {
         state.cursor = idx;
@@ -623,7 +834,13 @@ function bindEvents() {
     }
     if (dlg?.open) return;
 
-    if (event.key === 'ArrowRight' || event.key === ' ') {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      drawNext();
+    } else if (event.key === 'ArrowLeft' || event.key === 'p' || event.key === 'P') {
+      event.preventDefault();
+      drawPrev();
+    } else if (event.key === ' ') {
       if (tag === 'BUTTON' || tag === 'A') return;
       event.preventDefault();
       drawNext();

@@ -3,11 +3,11 @@
 ## 目標與使用情境
 - **產品定位**：「書信斷片」（Letter Shards），沿用 `world-words` 極簡紙卡母版，以素雅信箋紙紋與明體呈現 **1,016 則**真實可考、公有領域之中外史料私人書信與古典尺牘摘句（涵蓋 432 位寄件人；古籍與 1955 年以前逝世人物）。
 - **裝置優先順序**：一般全裝置工具（手機單手拇指優先，兼顧平板、手機橫向與桌機鍵盤滑鼠）。
-- **核心操作**：頂部 4 位數等寬編號（`0001 / 1016`）＋年份＋主題標籤＋書籤按鈕；紙卡內明體摘句＋強制標示寄件人／收件人／年份／出處＋簡潔史料脈絡；底部單手三鍵：「抽下一封」（整副洗牌不重複＋可開關展信音效）、「Google 深挖 ↗」（搜尋原信全文與生平背景）、「分享這一句」（URL `#id` 鎖定該信）。
+- **核心操作**：頂部 4 位數等寬編號（`0001 / 1016`）＋年份＋可點擊主題篩選標籤（手機端亦保留顯示）＋書籤按鈕；紙卡內明體摘句＋強制標示寄件人／收件人／年份／出處＋簡潔史料脈絡；底部單手操作列：「上一封 `←`」＋「抽下一封」（整副洗牌不重複＋閱讀歷程前後堆疊＋可開關展信音效）、「Google 深挖 ↗」（搜尋原信全文與生平背景）、「分享這一句」（URL `#id` 鎖定該信，桌機剪貼簿同步帶完整引文、寄收件人與年份）。
 
 ## 使用者已確認的偏好、專案例外及原因
-- 首版由總控全權授權；本次 `v002 · Beta` 升級由使用者明確授權擴充至至少 1,000 則、直接自主驗收、提交、推送與發布收尾。
-- 標記為 `v002 · Beta`（`version.js` 嚴格保持 `const RELEASE = 'v002';`，頁首與版本區視覺呈現 `v002 · Beta`）。
+- 首版由總控全權授權；`v002 · Beta` 擴充至 1,016 則；本次 `v003 · Beta`（2026-12-26，Wave4B-CardDeck）依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕並自主驗收提交。
+- 標記為 `v003 · Beta`（`version.js` 嚴格保持 `const RELEASE = 'v003';`，頁首與版本區視覺呈現 `v003 · Beta`）。
 - 語系分工例外：1,016 則書信摘句與出處註記以 `zh-TW` 與 `en` 整理撰寫，其餘 16 語系完整翻譯操作按鈕、書籤管理、偏好設定、使用說明、分享／安裝與意見箱外殼，摘句區回退英文（已於 `？` 內誠實標註）。
 - 分享按鈕歸類（R053）：屬於「帶 `#id` 參數內容卡／互動分享型」，置於主頁底部拇指區。
 
@@ -52,12 +52,12 @@ node ../webapp-kit/tools/stability-smoke.mjs letter-shards
 - 正式站僅於 `https://peterkuo.github.io/letter-shards/` 線上瀏覽時送出一次 GoatCounter 匿名計數，排除 `#id`、查詢參數、本機預覽與離線單檔。
 
 ## 已測項目與結果、實機待測項目
-- 自動化測試（2026-12-25，`v002 · Beta`）：
-  - `node --test tools/verify.mjs`：**16/16 PASS**（驗證 ≥ 1,000 則上限，實際 **1,016 則**；唯一 ID／正規化中英摘句 0 重複、假名言黑名單擴充、禁止 `</script`、18 語系完整度、離線單檔一致性、SW 預快取、`preview.mjs` 放行清單、GoatCounter 隱私隔離、歷史封存、無孤兒互動控件）。
-  - 跨批次史料稽核：保留 `v001` 原 108 筆 ID 與順序 `108/108`、0 簡體字混入、0 禁用 1955 年後逝世作者、432 位寄件人（另替換 3 筆跨批重複：鄭板橋第五書、嚴復 1915 致熊純如書其二十四、梁啟超 1927 趣味主義致孩子們書，並校正 `範縣`→`范縣`）。
-  - `node ../webapp-kit/tools/stability-lint.mjs letter-shards --strict`：**PASS（0 error, 0 warn）**。
+- 自動化測試（2026-12-26，`v003 · Beta`，依 `docs/REVIEW.md` Top 3 與關鍵 Bug 修繕）：
+  - 修繕項目：(1) 補上 `#prevBtn`「上一封」與 `historyTrail` / `forwardTrail` 歷程堆疊＋`ArrowLeft`/`P` 快捷鍵，移除 `ArrowRight` 遭按鈕焦點誤擋，並將 `#toast` 加上 `popover="manual"` 且於 `#helpDialog` 開啟時自動掛載至彈窗子樹，徹底修復彈窗內刪書籤 Undo 按鈕遭 Top Layer / `inert` 遮蔽問題；(2) 桌機 `shareCurrentCard()` 剪貼簿備案改為複製完整「引文＋寄收件人＋年份＋`#id` 連結」，同步更新 18 語系提示與快捷鍵文案；(3) 將 `#cardTag` 升級為可點擊主題篩選按鈕並於手機端恢復顯示，同步以 `.letter-quote[lang="zh-Hant"]` 修正 `zh-CN`/`ja` 英文回退摘句誤套中文字距，並消除 `year[gk]` 與 `#cardYear` 完全相同時的重複顯示；重建 `offline.html`。
+  - `node --test tools/verify.mjs`：**16/16 PASS**。
+  - `node ../webapp-kit/tools/stability-lint.mjs letter-shards --strict`：**PASS（0 error, 0 warn）**（原 R098 `toast-not-top-layer` 警告已清零）。
   - `node ../webapp-kit/tools/stability-smoke.mjs letter-shards`：**PASS（5/5 gates）**。
-  - 無頭 Edge CDP 深度驗收：`desktop`（`1280×800`）、`mobile`（`390×844`）、`landscape`（`844×390`）× `zh-TW`/`en`/`de`/`ar`（RTL）共 12 組全過，4 位數等寬編號 `0001 / 1016`～`1016 / 1016` 零換行零裁切且 **0.00px 寬度抖動**；舊版 `108` 則 `localStorage` 牌組自動升級並寫回 `1,016` 則且保留既有書籤；`1,016` 則洗牌費時約 `0.4ms`；`#id` 直達與 `file://offline.html` 皆正常零錯誤。
+  - 無頭 Edge CDP 功能 E2E 深度驗收（6/6 PASS，0 error）：實測「上一封」與前進回復、`ArrowRight` 於按鈕焦點下不失靈、`#helpDialog` 內刪書籤 `#toastUndo` 通過 `elementFromPoint` 實點復原、桌機剪貼簿完整引文＋出處＋URL、手機 `390×844` 零溢位＋`#cardTag` 主題篩選循環與解除、`zh-CN` 回退英文摘句 `lang="en"` 與正常字距。
 - 實機待測：iPhone / iPad Safari 與 Android Chrome 加入主畫面預填名稱、實體展信音效體感、單手長時間拇指舒適度。
 
 ## 已知限制與下一步
