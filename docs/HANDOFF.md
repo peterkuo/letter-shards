@@ -63,3 +63,5 @@ node ../webapp-kit/tools/stability-smoke.mjs letter-shards
 ## 已知限制與下一步
 - 摘句與出處目前提供 `zh-TW` 與 `en`（其他 16 語系外殼完整，摘句區優雅回退英文）。
 - 轉正式版（移除 `Beta` 標記）前，須依規範通過 5 角色黑盒假人驗貨（Persona QA）。
+
+- 2026-12-27 (v004): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
